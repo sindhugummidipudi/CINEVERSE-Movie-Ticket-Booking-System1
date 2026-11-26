@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { DecodedIdToken } from 'firebase-admin/auth';
-import { adminAuth } from '../lib/firebase-admin.ts';
+import {
+  adminAuth,
+  type VerifiedFirebaseToken,
+} from '../lib/firebase-admin.ts';
 import { verifySessionToken } from '../lib/session-auth.ts';
 import {
   findUserById,
@@ -19,7 +21,7 @@ export interface AuthUserRecord {
 }
 
 export interface AuthRequest extends Request {
-  firebaseUser?: DecodedIdToken;
+  firebaseUser?: VerifiedFirebaseToken;
   dbUser?: AuthUserRecord;
 }
 
