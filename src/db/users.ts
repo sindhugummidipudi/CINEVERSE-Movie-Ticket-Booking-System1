@@ -7,12 +7,12 @@ const DEFAULT_ADMIN_EMAIL = 'sindhugummidipudi@gmail.com';
 
 export function isConfiguredAdminEmail(email: string): boolean {
   const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail) return false;
+  if (normalizedEmail === DEFAULT_ADMIN_EMAIL) return true;
   const envAdminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  const targetAdmin =
-    envAdminEmail && envAdminEmail.includes('@')
-      ? envAdminEmail
-      : DEFAULT_ADMIN_EMAIL;
-  return normalizedEmail === targetAdmin;
+  return Boolean(
+    envAdminEmail && envAdminEmail.includes('@') && normalizedEmail === envAdminEmail
+  );
 }
 
 export function sanitizeUser<T extends { passwordHash?: string | null }>(
@@ -95,6 +95,14 @@ export async function getOrCreateUser(
   }
 }
 
+export function normalizePhoneDigits(phone: string): string {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length >= 10) {
+    return digits.slice(-10);
+  }
+  return digits;
+}
+
 export async function findUserByEmail(email: string) {
   const normalizedEmail = email.trim().toLowerCase();
   const rows = await db
@@ -103,6 +111,13 @@ export async function findUserByEmail(email: string) {
     .where(sql`lower(${users.email}) = ${normalizedEmail}`)
     .limit(1);
   return rows[0] || null;
+}
+
+export async function findUserByPhone(phone: string) {
+  const target = normalizePhoneDigits(phone);
+  if (target.length !== 10) return null;
+  const allRows = await db.select().from(users);
+  return allRows.find((u) => normalizePhoneDigits(u.phone) === target) || null;
 }
 
 export async function findUserById(id: number) {
@@ -147,6 +162,16 @@ export async function registerEmailUser(data: {
     throw conflict;
   }
 
+  const normalizedPhone = normalizePhoneDigits(data.phone);
+  if (normalizedPhone.length === 10) {
+    const existingPhone = await findUserByPhone(normalizedPhone);
+    if (existingPhone) {
+      const conflict = new Error('An account with this 10-digit mobile number already exists.');
+      (conflict as Error & { statusCode?: number }).statusCode = 409;
+      throw conflict;
+    }
+  }
+
   const uid = `local-${crypto.randomBytes(12).toString('hex')}`;
   const isAdminEmail = isConfiguredAdminEmail(normalizedEmail);
 
@@ -156,7 +181,7 @@ export async function registerEmailUser(data: {
       uid,
       email: normalizedEmail,
       name: data.name.trim().slice(0, 80),
-      phone: data.phone.trim().slice(0, 24),
+      phone: normalizedPhone.length === 10 ? normalizedPhone : data.phone.trim().slice(0, 24),
       preferredCity: data.preferredCity.trim().slice(0, 40) || 'Mumbai',
       passwordHash: data.passwordHash,
       role: isAdminEmail ? 'admin' : 'user',

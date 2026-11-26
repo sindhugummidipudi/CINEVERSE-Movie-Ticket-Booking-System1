@@ -21,9 +21,11 @@ import {
 import { ensureSeeded, generateSeatsForScreen } from './src/db/seed.ts';
 import {
   findUserByEmail,
+  findUserByPhone,
   findUserRowById,
   getOrCreateUser,
   isConfiguredAdminEmail,
+  normalizePhoneDigits,
   registerEmailUser,
   sanitizeUser,
   updateUserPasswordHash,
@@ -291,12 +293,17 @@ app.get('/api/shows/:id/seats', async (req, res) => {
   }
 });
 
-// Public: Create Account (Email + Password)
+// Public: Create Account (Full Name + 10-Digit Mobile + Email + Password)
 app.post('/api/auth/register', async (req, res) => {
   try {
+    await ensureSeeded();
     const { name, email, password, phone, preferredCity } = req.body || {};
     if (!name || typeof name !== 'string' || name.trim().length < 2) {
       return res.status(400).json({ error: 'Please enter your full name.' });
+    }
+    const cleanPhone = typeof phone === 'string' ? normalizePhoneDigits(phone) : '';
+    if (cleanPhone.length !== 10) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
     }
     if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       return res.status(400).json({ error: 'Please enter a valid email address.' });
@@ -310,8 +317,8 @@ app.post('/api/auth/register', async (req, res) => {
       name,
       email,
       passwordHash,
-      phone: typeof phone === 'string' ? phone : '',
-      preferredCity: typeof preferredCity === 'string' ? preferredCity : 'Mumbai',
+      phone: cleanPhone,
+      preferredCity: typeof preferredCity === 'string' ? preferredCity : 'Hyderabad',
     });
 
     const token = await signSessionToken(user.id, user.email);
@@ -326,18 +333,31 @@ app.post('/api/auth/register', async (req, res) => {
   }
 });
 
-// Public: Email + Password Login
+// Public: Email or 10-Digit Mobile + Password Login
 app.post('/api/auth/login', async (req, res) => {
   try {
     await ensureSeeded();
-    const { email, password } = req.body || {};
-    if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
-      return res.status(400).json({ error: 'Email and password are required.' });
+    const { identifier, email, password } = req.body || {};
+    const rawIdentifier = String(identifier ?? email ?? '').trim();
+    if (!rawIdentifier || !password || typeof password !== 'string') {
+      return res.status(400).json({ error: 'Email or 10-digit mobile and password are required.' });
     }
 
-    const userRecord = await findUserByEmail(email);
+    let userRecord = null;
+    if (rawIdentifier.includes('@')) {
+      userRecord = await findUserByEmail(rawIdentifier);
+    } else {
+      const mobile = normalizePhoneDigits(rawIdentifier);
+      if (mobile.length !== 10) {
+        return res.status(400).json({
+          error: 'Please enter a valid email address or 10-digit mobile number.',
+        });
+      }
+      userRecord = await findUserByPhone(mobile);
+    }
+
     if (!userRecord) {
-      return res.status(401).json({ error: 'Invalid email or password.' });
+      return res.status(401).json({ error: 'Invalid email/mobile or password.' });
     }
     if (!userRecord.passwordHash) {
       return res.status(401).json({
@@ -345,7 +365,16 @@ app.post('/api/auth/login', async (req, res) => {
       });
     }
     if (!(await verifyPassword(password, userRecord.passwordHash))) {
-      return res.status(401).json({ error: 'Invalid email or password.' });
+      return res.status(401).json({ error: 'Invalid email/mobile or password.' });
+    }
+
+    const desiredRole = isConfiguredAdminEmail(userRecord.email) ? 'admin' : 'user';
+    if (userRecord.role !== desiredRole) {
+      await db
+        .update(users)
+        .set({ role: desiredRole })
+        .where(eq(users.id, userRecord.id));
+      userRecord.role = desiredRole;
     }
 
     const user = sanitizeUser(userRecord);
@@ -571,24 +600,15 @@ app.post('/api/bookings/checkout', requireAuth, async (req: AuthRequest, res) =>
       return res.status(400).json({ error: 'Invalid seat IDs submitted.' });
     }
 
-    const allowedMethods = [
-      'phonepe',
-      'gpay',
-      'paytm',
-      'upi',
-      'card',
-      'netbanking',
-      'wallet',
-    ];
+    const allowedMethods = ['phonepe', 'gpay', 'paytm', 'upi'];
     const method = allowedMethods.includes(paymentMethod) ? paymentMethod : 'phonepe';
-    const isUpiMethod = ['phonepe', 'gpay', 'paytm', 'upi'].includes(method);
     const cleanUpiRef = String(upiReference || '')
       .trim()
       .replace(/[^a-zA-Z0-9-]/g, '')
       .toUpperCase()
       .slice(0, 32);
 
-    if (isUpiMethod && simulateOutcome !== 'fail') {
+    if (simulateOutcome !== 'fail') {
       if (!paymentConfirmed) {
         return res.status(400).json({
           error: 'Please scan the UPI QR, pay the admin UPI ID, and confirm your transfer before issuing the ticket.',
@@ -666,10 +686,9 @@ app.post('/api/bookings/checkout', requireAuth, async (req: AuthRequest, res) =>
       .randomBytes(3)
       .toString('hex')
       .toUpperCase()}`;
-    const transactionRef =
-      isUpiMethod && cleanUpiRef
-        ? `UTR-${cleanUpiRef}`
-        : `TXN-DEMO-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const transactionRef = cleanUpiRef
+      ? `UTR-${cleanUpiRef}`
+      : `UTR-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
     const cleanDeliveryEmail = String(deliveryEmail || req.dbUser!.email || '')
       .trim()
@@ -742,7 +761,7 @@ app.post('/api/bookings/checkout', requireAuth, async (req: AuthRequest, res) =>
           amount: totalAmount,
           status: 'succeeded',
           transactionRef,
-          demoMode: true,
+          demoMode: false,
         })
         .returning();
 
@@ -983,6 +1002,29 @@ app.get('/api/admin/overview', requireAuth, requireAdmin, async (_req, res) => {
     const screenMap = new Map(allScreens.map((sc) => [sc.id, sc]));
     const showMap = new Map(allShows.map((sh) => [sh.id, sh]));
     const userMap = new Map(allUsers.map((u) => [u.id, u]));
+    const bookingMap = new Map(allBookings.map((b) => [b.id, b]));
+    const paymentByBookingMap = new Map(
+      allPayments.filter((p) => p.bookingId != null).map((p) => [p.bookingId!, p])
+    );
+
+    const userStatsMap = new Map<
+      number,
+      { bookingsCount: number; totalPaid: number; lastPaymentRef: string }
+    >();
+    for (const b of confirmedBookings) {
+      const cur = userStatsMap.get(b.userId) || {
+        bookingsCount: 0,
+        totalPaid: 0,
+        lastPaymentRef: '',
+      };
+      cur.bookingsCount += 1;
+      cur.totalPaid += b.totalAmount;
+      const pay = paymentByBookingMap.get(b.id);
+      if (!cur.lastPaymentRef && pay?.transactionRef) {
+        cur.lastPaymentRef = pay.transactionRef;
+      }
+      userStatsMap.set(b.userId, cur);
+    }
 
     const revenueByMovieMap = new Map<string, number>();
     const revenueByDateMap = new Map<string, number>();
@@ -1032,25 +1074,53 @@ app.get('/api/admin/overview', requireAuth, requireAdmin, async (_req, res) => {
       bookings: allBookings.map((b) => {
         const sh = showMap.get(b.showId);
         const u = userMap.get(b.userId);
+        const pay = paymentByBookingMap.get(b.id);
         return {
           ...b,
           seats: JSON.parse(b.seatsJson || '[]'),
           customerName: u?.name || 'Guest',
           customerEmail: u?.email || '',
+          customerPhone: u?.phone || '',
           movieTitle: sh ? movieMap.get(sh.movieId)?.title || 'Movie' : 'Movie',
           theatreName: sh ? theatreMap.get(sh.theatreId)?.name || 'Theatre' : 'Theatre',
           showDate: sh?.showDate || '',
           showTime: sh?.showTime || '',
+          paymentMethod: pay?.method || 'upi',
+          transactionRef: pay?.transactionRef || '',
         };
       }),
-      users: allUsers.map((u) => sanitizeUser(u)),
+      users: allUsers.map((u) => {
+        const stats = userStatsMap.get(u.id) || {
+          bookingsCount: 0,
+          totalPaid: 0,
+          lastPaymentRef: '',
+        };
+        return {
+          ...sanitizeUser(u),
+          bookingsCount: stats.bookingsCount,
+          totalPaid: stats.totalPaid,
+          lastPaymentRef: stats.lastPaymentRef,
+        };
+      }),
       paymentSettings,
       payments: allPayments.map((p) => {
         const u = userMap.get(p.userId);
+        const bk = p.bookingId ? bookingMap.get(p.bookingId) : undefined;
+        const sh = bk ? showMap.get(bk.showId) : undefined;
+        const mv = sh ? movieMap.get(sh.movieId) : undefined;
+        const th = sh ? theatreMap.get(sh.theatreId) : undefined;
+        const parsedSeats = bk ? (JSON.parse(bk.seatsJson || '[]') as Array<{ seatCode: string }>) : [];
         return {
           ...p,
           customerName: u?.name || 'Patron',
           customerEmail: u?.email || '',
+          customerPhone: u?.phone || '',
+          bookingCode: bk?.bookingCode || '',
+          movieTitle: mv?.title || '',
+          theatreName: th?.name || '',
+          showDate: sh?.showDate || '',
+          showTime: sh?.showTime || '',
+          seats: parsedSeats.map((s) => s.seatCode).join(', '),
         };
       }),
     });

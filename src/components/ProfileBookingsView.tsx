@@ -406,6 +406,12 @@ export function ProfileBookingsView({
                         {b.seats.map((s) => s.seatCode).join(', ')}
                       </span>
                     </p>
+                    {(b.paymentMethod || b.transactionRef) && (
+                      <p className="text-[11px] font-mono tabular-nums text-[#9C958B]">
+                        Paid via {(b.paymentMethod || 'UPI').toUpperCase()}
+                        {b.transactionRef ? ` · Ref: ${b.transactionRef}` : ''}
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex flex-col justify-between sm:items-end gap-3 shrink-0">

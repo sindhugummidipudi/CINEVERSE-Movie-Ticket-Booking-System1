@@ -49,6 +49,14 @@ export function AdminDashboardView({
   const [bookingSearch, setBookingSearch] = useState('');
   const [bookingStatusFilter, setBookingStatusFilter] = useState<'all' | 'confirmed' | 'cancelled'>('all');
 
+  // Payments filter state
+  const [paymentSearch, setPaymentSearch] = useState('');
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<'all' | 'phonepe' | 'gpay' | 'paytm' | 'upi'>('all');
+
+  // Users filter state
+  const [userSearch, setUserSearch] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState<'all' | 'user' | 'admin'>('all');
+
   // Admin Passcode Bootstrap / Elevation
   const [bootstrapStatus, setBootstrapStatus] = useState<{
     configured: boolean;
@@ -412,18 +420,18 @@ export function AdminDashboardView({
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-5">
         <Shield className="w-10 h-10 text-[#D4AF37] mx-auto" />
         <h1 className="font-display text-4xl font-semibold text-[#F5F2EB]">
-          Administrator Sign In
+          Sign In Required
         </h1>
-        <p className="text-sm text-[#B5AEA4]">
-          Sign in with your authorized Cineverse administrator account to manage
-          movies, theatres, showtimes, and seating layouts.
+        <p className="text-sm text-[#B5AEA4] leading-relaxed">
+          Sign in with your Cineverse account to access cinema operations, direct
+          UPI payments, bookings, and user records.
         </p>
         <button
           type="button"
           onClick={onOpenAuthModal}
-          className="px-6 py-3 rounded-xl bg-[#D4AF37] text-[#0A090C] font-semibold text-sm hover:bg-[#E5C150]"
+          className="px-6 py-3 rounded-xl bg-[#D4AF37] text-[#0A090C] font-semibold text-sm hover:bg-[#E5C150] cursor-pointer"
         >
-          Login as Administrator
+          Sign In
         </button>
       </div>
     );
@@ -439,8 +447,8 @@ export function AdminDashboardView({
           </h1>
           <p className="text-xs text-[#B5AEA4] leading-relaxed">
             Signed in as <span className="text-[#F5F2EB]">{profile?.email}</span>.
-            Only the authorized Cineverse administrator account can access the
-            operations dashboard.
+            This operations dashboard is restricted to authorized administrator
+            accounts.
           </p>
         </div>
       </div>
@@ -463,42 +471,81 @@ export function AdminDashboardView({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 pb-20 space-y-8">
       {/* Admin Header & Tab Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-white/10 pb-6">
-        <div>
-          <p className="text-xs font-medium text-[#D4AF37]">
-            Cinema Operations Console
-          </p>
-          <h1 className="mt-1 font-display text-4xl font-semibold text-[#F5F2EB]">
-            Admin Dashboard
-          </h1>
+      <div className="flex flex-col gap-5 border-b border-white/10 pb-6">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-medium text-[#D4AF37]">
+              Cinema Operations Console · {profile?.email}
+            </p>
+            <h1 className="mt-1 font-display text-4xl font-semibold text-[#F5F2EB]">
+              Admin Dashboard
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#141216] border border-white/10">
+            {(
+              [
+                { id: 'overview', label: 'Overview' },
+                { id: 'payments', label: 'Payments & UPI' },
+                { id: 'users', label: 'Users' },
+                { id: 'bookings', label: 'Bookings' },
+                { id: 'movies', label: 'Movies' },
+                { id: 'theatres', label: 'Theatres & Seats' },
+                { id: 'shows', label: 'Showtimes' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  tab === item.id
+                    ? 'bg-[#D4AF37] text-[#0A090C]'
+                    : 'text-[#B5AEA4] hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#141216] border border-white/10">
-          {(
-            [
-              { id: 'overview', label: 'Analytics' },
-              { id: 'movies', label: 'Movies' },
-              { id: 'theatres', label: 'Theatres & Seats' },
-              { id: 'shows', label: 'Showtimes & Prices' },
-              { id: 'bookings', label: 'Bookings' },
-              { id: 'payments', label: 'Payments & UPI' },
-              { id: 'users', label: 'Users' },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                tab === item.id
-                  ? 'bg-[#D4AF37] text-[#0A090C]'
-                  : 'text-[#B5AEA4] hover:text-white'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        {overview?.paymentSettings && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#141216] border border-[#D4AF37]/25 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="text-[#B5AEA4]">
+                Direct Admin Payment Account:{' '}
+                <span className="font-mono font-semibold text-[#D4AF37]">
+                  {overview.paymentSettings.merchantUpiId}
+                </span>
+              </span>
+              <span aria-hidden="true" className="text-white/20">·</span>
+              <span className="text-[#B5AEA4]">
+                Receiver Name:{' '}
+                <span className="text-[#F5F2EB] font-medium">
+                  {overview.paymentSettings.merchantName}
+                </span>
+              </span>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setTab('payments')}
+                className="text-[#D4AF37] font-medium hover:underline cursor-pointer"
+              >
+                Manage UPI & View Payments
+              </button>
+              <button
+                type="button"
+                onClick={loadOverview}
+                aria-label="Refresh admin data"
+                className="p-1.5 rounded-lg border border-white/10 text-[#C8C2B8] hover:text-[#D4AF37] cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {loading || !overview ? (
@@ -639,6 +686,109 @@ export function AdminDashboardView({
                         );
                       })}
                     </svg>
+                  )}
+                </div>
+              </div>
+
+              {/* Recent Direct Payments & Registered Users Preview */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="p-6 rounded-2xl bg-[#141216] border border-white/10 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-2xl font-semibold text-[#F5F2EB]">
+                      Latest Direct Payments
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setTab('payments')}
+                      className="text-xs font-medium text-[#D4AF37] hover:underline cursor-pointer"
+                    >
+                      View All ({overview.payments.length})
+                    </button>
+                  </div>
+                  {overview.payments.length === 0 ? (
+                    <p className="text-sm text-[#9C958B]">No payments recorded yet.</p>
+                  ) : (
+                    <div className="divide-y divide-white/10">
+                      {overview.payments.slice(0, 6).map((p) => (
+                        <div
+                          key={p.id}
+                          className="py-3 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-mono text-[#D4AF37] truncate">
+                              {p.transactionRef}
+                            </p>
+                            <p className="text-[#F5F2EB] font-medium truncate">
+                              {p.customerName}
+                              {p.customerPhone ? ` · ${p.customerPhone}` : ''}
+                            </p>
+                            <p className="text-[11px] text-[#9C958B] truncate">
+                              {p.movieTitle || 'Ticket Purchase'} · {p.method.toUpperCase()}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="font-mono tabular-nums font-semibold text-[#F5F2EB]">
+                              ${p.amount.toFixed(2)}
+                            </p>
+                            <p
+                              className={`text-[11px] ${
+                                p.status === 'succeeded' ? 'text-emerald-400' : 'text-red-400'
+                              }`}
+                            >
+                              {p.status}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-6 rounded-2xl bg-[#141216] border border-white/10 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-2xl font-semibold text-[#F5F2EB]">
+                      Registered Users
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setTab('users')}
+                      className="text-xs font-medium text-[#D4AF37] hover:underline cursor-pointer"
+                    >
+                      View All ({overview.users.length})
+                    </button>
+                  </div>
+                  {overview.users.length === 0 ? (
+                    <p className="text-sm text-[#9C958B]">No users registered yet.</p>
+                  ) : (
+                    <div className="divide-y divide-white/10">
+                      {overview.users.slice(0, 6).map((u) => (
+                        <div
+                          key={u.id}
+                          className="py-3 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[#F5F2EB] font-medium truncate">
+                              {u.name || 'Cinema Patron'}{' '}
+                              <span className="font-mono text-[11px] text-[#D4AF37]">
+                                ({u.role})
+                              </span>
+                            </p>
+                            <p className="text-[11px] text-[#9C958B] truncate">
+                              {u.email}
+                              {u.phone ? ` · ${u.phone}` : ''}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p className="font-mono tabular-nums font-semibold text-[#F5F2EB]">
+                              ${(u.totalPaid || 0).toFixed(2)}
+                            </p>
+                            <p className="text-[11px] text-[#9C958B] tabular-nums">
+                              {u.bookingsCount || 0} booking(s)
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
@@ -1124,7 +1274,7 @@ export function AdminDashboardView({
               }
               if (bookingSearch.trim()) {
                 const needle = bookingSearch.trim().toLowerCase();
-                const hay = `${b.bookingCode} ${b.customerName} ${b.customerEmail} ${b.movieTitle} ${b.theatreName}`.toLowerCase();
+                const hay = `${b.bookingCode} ${b.customerName} ${b.customerEmail} ${b.customerPhone || ''} ${b.transactionRef || ''} ${b.movieTitle} ${b.theatreName}`.toLowerCase();
                 if (!hay.includes(needle)) return false;
               }
               return true;
@@ -1139,7 +1289,7 @@ export function AdminDashboardView({
                       type="text"
                       value={bookingSearch}
                       onChange={(e) => setBookingSearch(e.target.value)}
-                      placeholder="Search booking ID, patron email, movie, or theatre..."
+                      placeholder="Search booking ID, patron, mobile, UTR ref, movie..."
                       className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#0C0B0E] border border-white/10 text-sm text-[#F5F2EB] placeholder:text-[#7D766E] focus:outline-none focus:border-[#D4AF37]"
                     />
                   </div>
@@ -1150,7 +1300,7 @@ export function AdminDashboardView({
                           key={st}
                           type="button"
                           onClick={() => setBookingStatusFilter(st)}
-                          className={`px-3 py-1 rounded-lg text-xs font-medium capitalize ${
+                          className={`px-3 py-1 rounded-lg text-xs font-medium capitalize cursor-pointer ${
                             bookingStatusFilter === st
                               ? 'bg-[#D4AF37] text-[#0A090C]'
                               : 'text-[#B5AEA4] hover:text-white'
@@ -1164,7 +1314,7 @@ export function AdminDashboardView({
                       type="button"
                       onClick={loadOverview}
                       aria-label="Refresh bookings"
-                      className="p-2 rounded-xl border border-white/10 bg-[#0C0B0E] text-[#C8C2B8] hover:text-[#D4AF37]"
+                      className="p-2 rounded-xl border border-white/10 bg-[#0C0B0E] text-[#C8C2B8] hover:text-[#D4AF37] cursor-pointer"
                     >
                       <RefreshCw className="w-4 h-4" />
                     </button>
@@ -1175,8 +1325,8 @@ export function AdminDashboardView({
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-white/10 text-xs text-[#A9A299]">
                       <tr>
-                        <th className="py-3.5 px-4">Booking ID</th>
-                        <th className="py-3.5 px-4">Patron</th>
+                        <th className="py-3.5 px-4">Booking & UTR Ref</th>
+                        <th className="py-3.5 px-4">Patron & Mobile</th>
                         <th className="py-3.5 px-4">Film, Theatre & Show</th>
                         <th className="py-3.5 px-4">Seats</th>
                         <th className="py-3.5 px-4 text-right">Amount</th>
@@ -1193,8 +1343,13 @@ export function AdminDashboardView({
                       ) : (
                         filteredBookings.map((b) => (
                           <tr key={b.id} className="hover:bg-white/[0.02]">
-                            <td className="py-3 px-4 font-mono text-xs text-[#D4AF37]">
-                              {b.bookingCode}
+                            <td className="py-3 px-4 font-mono text-xs">
+                              <p className="text-[#D4AF37] font-semibold">{b.bookingCode}</p>
+                              {b.transactionRef && (
+                                <p className="text-[11px] text-[#9C958B] mt-0.5">
+                                  {b.transactionRef}
+                                </p>
+                              )}
                             </td>
                             <td className="py-3 px-4">
                               <p className="text-xs font-medium text-[#F5F2EB]">
@@ -1203,6 +1358,11 @@ export function AdminDashboardView({
                               <p className="text-[11px] text-[#9C958B]">
                                 {b.customerEmail}
                               </p>
+                              {b.customerPhone && (
+                                <p className="text-[11px] font-mono text-[#C8C2B8]">
+                                  {b.customerPhone}
+                                </p>
+                              )}
                             </td>
                             <td className="py-3 px-4 text-xs text-[#D6D0C6]">
                               <p className="font-medium text-[#F5F2EB]">{b.movieTitle}</p>
@@ -1214,7 +1374,10 @@ export function AdminDashboardView({
                               {b.seats.map((s) => s.seatCode).join(', ')}
                             </td>
                             <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-[#F5F2EB]">
-                              ${b.totalAmount.toFixed(2)}
+                              <p>${b.totalAmount.toFixed(2)}</p>
+                              <p className="text-[10px] uppercase text-[#9C958B]">
+                                {b.paymentMethod || 'upi'}
+                              </p>
                             </td>
                             <td className="py-3 px-4 text-xs">
                               <div className="flex items-center gap-3">
@@ -1231,7 +1394,7 @@ export function AdminDashboardView({
                                   <button
                                     type="button"
                                     onClick={() => handleCancelBookingAdmin(b.id)}
-                                    className="text-[11px] text-red-300 hover:underline"
+                                    className="text-[11px] text-red-300 hover:underline cursor-pointer"
                                   >
                                     Cancel
                                   </button>
@@ -1249,143 +1412,315 @@ export function AdminDashboardView({
           })()}
 
           {/* Payments & Merchant UPI Settings */}
-          {tab === 'payments' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              <form
-                onSubmit={handleSaveUpiSettings}
-                className="lg:col-span-4 bg-[#141216] border border-white/10 rounded-2xl p-6 space-y-4"
-              >
-                <div>
-                  <h2 className="font-display text-2xl font-semibold text-[#F5F2EB]">
-                    Merchant UPI Receiver
-                  </h2>
-                  <p className="mt-1 text-xs text-[#9C958B]">
-                    Configure the UPI handle displayed in the PhonePe, Google
-                    Pay, and Paytm QR code during in-app checkout.
-                  </p>
+          {tab === 'payments' && (() => {
+            const allPayments = overview.payments || [];
+            const filteredPayments = allPayments.filter((p) => {
+              if (paymentMethodFilter !== 'all' && p.method !== paymentMethodFilter) {
+                return false;
+              }
+              if (paymentSearch.trim()) {
+                const needle = paymentSearch.trim().toLowerCase();
+                const hay = `${p.transactionRef} ${p.customerName} ${p.customerEmail} ${p.customerPhone || ''} ${p.bookingCode || ''} ${p.movieTitle || ''} ${p.method}`.toLowerCase();
+                if (!hay.includes(needle)) return false;
+              }
+              return true;
+            });
+
+            const succeededPayments = allPayments.filter((p) => p.status === 'succeeded');
+            const totalCollected = succeededPayments.reduce((sum, p) => sum + p.amount, 0);
+
+            return (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="p-5 rounded-2xl bg-[#141216] border border-white/10">
+                    <p className="text-xs text-[#A9A299]">Direct UPI Collected</p>
+                    <p className="mt-2 font-mono tabular-nums text-3xl font-semibold text-[#D4AF37]">
+                      ${totalCollected.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-5 rounded-2xl bg-[#141216] border border-white/10">
+                    <p className="text-xs text-[#A9A299]">Verified Transactions</p>
+                    <p className="mt-2 font-mono tabular-nums text-3xl font-semibold text-[#F5F2EB]">
+                      {succeededPayments.length}
+                    </p>
+                  </div>
+                  <div className="p-5 rounded-2xl bg-[#141216] border border-white/10">
+                    <p className="text-xs text-[#A9A299]">Active Admin UPI Receiver</p>
+                    <p className="mt-2 font-mono text-base font-semibold text-[#D4AF37] break-all">
+                      {overview.paymentSettings.merchantUpiId}
+                    </p>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs text-[#B5AEA4] mb-1">
-                    Merchant UPI ID (VPA)
-                  </label>
-                  <input
-                    type="text"
-                    value={merchantUpiId}
-                    onChange={(e) => setMerchantUpiId(e.target.value)}
-                    placeholder="yourname@okaxis or merchant@ybl"
-                    required
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C0B0E] border border-white/10 text-sm text-[#F5F2EB] focus:outline-none focus:border-[#D4AF37]"
-                  />
-                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                  <form
+                    onSubmit={handleSaveUpiSettings}
+                    className="lg:col-span-4 bg-[#141216] border border-white/10 rounded-2xl p-6 space-y-4"
+                  >
+                    <div>
+                      <h2 className="font-display text-2xl font-semibold text-[#F5F2EB]">
+                        Admin UPI Receiver
+                      </h2>
+                      <p className="mt-1 text-xs text-[#9C958B]">
+                        All patron payments via PhonePe, Google Pay, Paytm, and UPI QR
+                        settle directly to this Admin UPI ID.
+                      </p>
+                    </div>
 
-                <div>
-                  <label className="block text-xs text-[#B5AEA4] mb-1">
-                    Merchant Display Name
-                  </label>
-                  <input
-                    type="text"
-                    value={merchantName}
-                    onChange={(e) => setMerchantName(e.target.value)}
-                    placeholder="CINEVERSE Theatres"
-                    required
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C0B0E] border border-white/10 text-sm text-[#F5F2EB] focus:outline-none focus:border-[#D4AF37]"
-                  />
-                </div>
+                    <div>
+                      <label className="block text-xs text-[#B5AEA4] mb-1">
+                        Admin UPI ID (VPA)
+                      </label>
+                      <input
+                        type="text"
+                        value={merchantUpiId}
+                        onChange={(e) => setMerchantUpiId(e.target.value)}
+                        placeholder="yourname@okaxis or merchant@ybl"
+                        required
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C0B0E] border border-white/10 text-sm font-mono text-[#F5F2EB] focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
 
-                <button
-                  type="submit"
-                  disabled={savingUpi}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#D4AF37] text-[#0A090C] font-semibold text-xs hover:bg-[#E5C150] disabled:opacity-50"
-                >
-                  {savingUpi ? 'Saving...' : 'Save UPI Receiver'}
-                </button>
-              </form>
+                    <div>
+                      <label className="block text-xs text-[#B5AEA4] mb-1">
+                        Receiver Display Name
+                      </label>
+                      <input
+                        type="text"
+                        value={merchantName}
+                        onChange={(e) => setMerchantName(e.target.value)}
+                        placeholder="CINEVERSE Theatres"
+                        required
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C0B0E] border border-white/10 text-sm text-[#F5F2EB] focus:outline-none focus:border-[#D4AF37]"
+                      />
+                    </div>
 
-              <div className="lg:col-span-8 bg-[#141216] border border-white/10 rounded-2xl overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-white/10 text-xs text-[#A9A299]">
-                    <tr>
-                      <th className="py-3.5 px-4">Transaction Ref</th>
-                      <th className="py-3.5 px-4">Patron</th>
-                      <th className="py-3.5 px-4">Method</th>
-                      <th className="py-3.5 px-4 text-right">Amount</th>
-                      <th className="py-3.5 px-4">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/10">
-                    {(overview.payments || []).map((p) => (
-                      <tr key={p.id} className="hover:bg-white/[0.02]">
-                        <td className="py-3 px-4 font-mono text-xs text-[#D4AF37]">
-                          {p.transactionRef}
-                        </td>
-                        <td className="py-3 px-4">
-                          <p className="text-xs font-medium text-[#F5F2EB]">
-                            {p.customerName}
-                          </p>
-                          <p className="text-[11px] text-[#9C958B]">
-                            {p.customerEmail}
-                          </p>
-                        </td>
-                        <td className="py-3 px-4 text-xs uppercase font-mono text-[#D6D0C6]">
-                          {p.method}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-[#F5F2EB]">
-                          ${p.amount.toFixed(2)}
-                        </td>
-                        <td className="py-3 px-4 text-xs">
-                          <span
-                            className={
-                              p.status === 'succeeded'
-                                ? 'text-emerald-400'
-                                : 'text-red-400'
-                            }
+                    <button
+                      type="submit"
+                      disabled={savingUpi}
+                      className="w-full py-2.5 px-4 rounded-xl bg-[#D4AF37] text-[#0A090C] font-semibold text-xs hover:bg-[#E5C150] disabled:opacity-50 cursor-pointer"
+                    >
+                      {savingUpi ? 'Saving...' : 'Save Admin UPI Receiver'}
+                    </button>
+                  </form>
+
+                  <div className="lg:col-span-8 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#141216] border border-white/10 rounded-2xl p-4">
+                      <div className="relative flex-1">
+                        <Search className="w-4 h-4 text-[#9C958B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={paymentSearch}
+                          onChange={(e) => setPaymentSearch(e.target.value)}
+                          placeholder="Search UTR ref, patron name, mobile, email, movie..."
+                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#0C0B0E] border border-white/10 text-sm text-[#F5F2EB] placeholder:text-[#7D766E] focus:outline-none focus:border-[#D4AF37]"
+                        />
+                      </div>
+                      <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#0C0B0E] border border-white/10">
+                        {(['all', 'phonepe', 'gpay', 'paytm', 'upi'] as const).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => setPaymentMethodFilter(m)}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-medium uppercase cursor-pointer ${
+                              paymentMethodFilter === m
+                                ? 'bg-[#D4AF37] text-[#0A090C]'
+                                : 'text-[#B5AEA4] hover:text-white'
+                            }`}
                           >
-                            {p.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+                            {m}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
 
-          {/* Registered Users */}
-          {tab === 'users' && (
-            <div className="bg-[#141216] border border-white/10 rounded-2xl overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-white/10 text-xs text-[#A9A299]">
-                  <tr>
-                    <th className="py-3.5 px-4">Patron</th>
-                    <th className="py-3.5 px-4">Email</th>
-                    <th className="py-3.5 px-4">Preferred City</th>
-                    <th className="py-3.5 px-4">Role</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/10">
-                  {overview.users.map((u) => (
-                    <tr key={u.id} className="hover:bg-white/[0.02]">
-                      <td className="py-3 px-4 flex items-center gap-2 text-xs font-medium text-[#F5F2EB]">
-                        <UsersIcon className="w-3.5 h-3.5 text-[#D4AF37]" />
-                        {u.name || 'Cinema Patron'}
-                      </td>
-                      <td className="py-3 px-4 text-xs text-[#B5AEA4]">
-                        {u.email}
-                      </td>
-                      <td className="py-3 px-4 text-xs text-[#B5AEA4]">
-                        {u.preferredCity}
-                      </td>
-                      <td className="py-3 px-4 text-xs font-mono text-[#D4AF37]">
-                        {u.role}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                    <div className="bg-[#141216] border border-white/10 rounded-2xl overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                        <thead className="border-b border-white/10 text-xs text-[#A9A299]">
+                          <tr>
+                            <th className="py-3.5 px-4">UTR / Txn Ref</th>
+                            <th className="py-3.5 px-4">Patron & Mobile</th>
+                            <th className="py-3.5 px-4">Booking & Film</th>
+                            <th className="py-3.5 px-4">App</th>
+                            <th className="py-3.5 px-4 text-right">Amount</th>
+                            <th className="py-3.5 px-4">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/10">
+                          {filteredPayments.length === 0 ? (
+                            <tr>
+                              <td colSpan={6} className="py-8 px-4 text-center text-xs text-[#9C958B]">
+                                No payment transactions match your filters.
+                              </td>
+                            </tr>
+                          ) : (
+                            filteredPayments.map((p) => (
+                              <tr key={p.id} className="hover:bg-white/[0.02]">
+                                <td className="py-3 px-4 font-mono text-xs text-[#D4AF37]">
+                                  {p.transactionRef}
+                                </td>
+                                <td className="py-3 px-4">
+                                  <p className="text-xs font-medium text-[#F5F2EB]">
+                                    {p.customerName}
+                                  </p>
+                                  <p className="text-[11px] text-[#9C958B]">
+                                    {p.customerEmail}
+                                  </p>
+                                  {p.customerPhone && (
+                                    <p className="text-[11px] font-mono text-[#C8C2B8]">
+                                      {p.customerPhone}
+                                    </p>
+                                  )}
+                                </td>
+                                <td className="py-3 px-4 text-xs">
+                                  <p className="font-medium text-[#F5F2EB]">
+                                    {p.movieTitle || 'Ticket Booking'}
+                                  </p>
+                                  <p className="text-[11px] text-[#9C958B] font-mono">
+                                    {p.bookingCode || '—'}
+                                    {p.seats ? ` · ${p.seats}` : ''}
+                                  </p>
+                                </td>
+                                <td className="py-3 px-4 text-xs uppercase font-mono text-[#D6D0C6]">
+                                  {p.method}
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-[#F5F2EB]">
+                                  ${p.amount.toFixed(2)}
+                                </td>
+                                <td className="py-3 px-4 text-xs">
+                                  <span
+                                    className={
+                                      p.status === 'succeeded'
+                                        ? 'text-emerald-400'
+                                        : 'text-red-400'
+                                    }
+                                  >
+                                    {p.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Registered Users Directory */}
+          {tab === 'users' && (() => {
+            const filteredUsers = overview.users.filter((u) => {
+              if (userRoleFilter !== 'all' && u.role !== userRoleFilter) {
+                return false;
+              }
+              if (userSearch.trim()) {
+                const needle = userSearch.trim().toLowerCase();
+                const hay = `${u.name} ${u.email} ${u.phone} ${u.preferredCity} ${u.role}`.toLowerCase();
+                if (!hay.includes(needle)) return false;
+              }
+              return true;
+            });
+
+            return (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#141216] border border-white/10 rounded-2xl p-4">
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="w-4 h-4 text-[#9C958B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      placeholder="Search user name, 10-digit mobile, email, or city..."
+                      className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#0C0B0E] border border-white/10 text-sm text-[#F5F2EB] placeholder:text-[#7D766E] focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+                  <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#0C0B0E] border border-white/10">
+                    {(
+                      [
+                        { id: 'all', label: `All (${overview.users.length})` },
+                        { id: 'user', label: 'Patrons' },
+                        { id: 'admin', label: 'Admin' },
+                      ] as const
+                    ).map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => setUserRoleFilter(r.id)}
+                        className={`px-3 py-1 rounded-lg text-xs font-medium cursor-pointer ${
+                          userRoleFilter === r.id
+                            ? 'bg-[#D4AF37] text-[#0A090C]'
+                            : 'text-[#B5AEA4] hover:text-white'
+                        }`}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-[#141216] border border-white/10 rounded-2xl overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-white/10 text-xs text-[#A9A299]">
+                      <tr>
+                        <th className="py-3.5 px-4">User / Patron</th>
+                        <th className="py-3.5 px-4">10-Digit Mobile</th>
+                        <th className="py-3.5 px-4">Email</th>
+                        <th className="py-3.5 px-4">City</th>
+                        <th className="py-3.5 px-4 text-right">Bookings</th>
+                        <th className="py-3.5 px-4 text-right">Total Paid</th>
+                        <th className="py-3.5 px-4">Last UTR Ref</th>
+                        <th className="py-3.5 px-4">Role</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/10">
+                      {filteredUsers.length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="py-8 px-4 text-center text-xs text-[#9C958B]">
+                            No registered users match your filters.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredUsers.map((u) => (
+                          <tr key={u.id} className="hover:bg-white/[0.02]">
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-2 text-xs font-medium text-[#F5F2EB]">
+                                <UsersIcon className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
+                                <span>{u.name || 'Cinema Patron'}</span>
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 font-mono text-xs text-[#F5F2EB]">
+                              {u.phone || '—'}
+                            </td>
+                            <td className="py-3 px-4 text-xs text-[#B5AEA4]">
+                              {u.email}
+                            </td>
+                            <td className="py-3 px-4 text-xs text-[#B5AEA4]">
+                              {u.preferredCity}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-[#F5F2EB]">
+                              {u.bookingsCount ?? 0}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums text-xs text-[#D4AF37]">
+                              ${(u.totalPaid ?? 0).toFixed(2)}
+                            </td>
+                            <td className="py-3 px-4 font-mono text-[11px] text-[#9C958B]">
+                              {u.lastPaymentRef || '—'}
+                            </td>
+                            <td className="py-3 px-4 text-xs font-mono text-[#D4AF37]">
+                              {u.role}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
         </>
       )}
     </div>

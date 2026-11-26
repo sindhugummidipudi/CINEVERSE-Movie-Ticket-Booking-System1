@@ -250,13 +250,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [fetchBackendProfile]);
 
   const loginWithEmail = useCallback(
-    async (email: string, password: string) => {
+    async (identifier: string, password: string) => {
       const parsed = await fetchJsonWithRetry<{ token: string; user: UserProfile }>(
         '/api/auth/login',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ identifier, email: identifier, password }),
         }
       );
       if (!parsed.ok || !parsed.data) {

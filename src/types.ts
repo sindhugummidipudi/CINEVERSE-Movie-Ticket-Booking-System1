@@ -155,6 +155,9 @@ export interface UserProfile {
   role: 'user' | 'admin';
   hasPassword?: boolean;
   createdAt?: string;
+  bookingsCount?: number;
+  totalPaid?: number;
+  lastPaymentRef?: string;
 }
 
 export interface PaymentTransaction {
@@ -169,6 +172,13 @@ export interface PaymentTransaction {
   createdAt: string;
   customerName: string;
   customerEmail: string;
+  customerPhone?: string;
+  bookingCode?: string;
+  movieTitle?: string;
+  theatreName?: string;
+  showDate?: string;
+  showTime?: string;
+  seats?: string;
 }
 
 export interface AdminOverview {
@@ -210,6 +220,7 @@ export interface AdminOverview {
     BookingRecord & {
       customerName: string;
       customerEmail: string;
+      customerPhone?: string;
     }
   >;
   users: UserProfile[];
@@ -222,6 +233,7 @@ export interface AdminOverview {
 
 export type AppView =
   | 'home'
+  | 'auth'
   | 'movies'
   | 'theatres'
   | 'movie-details'
