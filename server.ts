@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
@@ -18,7 +19,6 @@ import {
   theatres,
   users,
 } from './src/db/schema.ts';
-import firebaseConfig from './firebase-applet-config.json' with { type: 'json' };
 import { ensureSeeded, generateSeatsForScreen } from './src/db/seed.ts';
 import {
   findUserByEmail,
@@ -48,8 +48,32 @@ import {
 
 dotenv.config({ override: true });
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const __filename =
+  typeof import.meta?.url === 'string' && import.meta.url
+    ? fileURLToPath(import.meta.url)
+    : '';
+const __dirname = __filename ? path.dirname(__filename) : process.cwd();
+
+function loadFirebaseConfig(): { oAuthClientId?: string; projectId?: string } {
+  const candidates = [
+    path.resolve(process.cwd(), 'firebase-applet-config.json'),
+    path.resolve(__dirname, 'firebase-applet-config.json'),
+    path.resolve(__dirname, '..', 'firebase-applet-config.json'),
+  ];
+  for (const filePath of candidates) {
+    try {
+      if (fs.existsSync(filePath)) {
+        return JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
+          oAuthClientId?: string;
+          projectId?: string;
+        };
+      }
+    } catch {
+      // Ignore parse/read errors and try next candidate
+    }
+  }
+  return {};
+}
 
 export const app = express();
 app.use(express.json({ limit: '1mb' }));
@@ -347,7 +371,7 @@ app.post('/api/auth/google-oauth', async (req, res) => {
       return res.status(400).json({ error: 'Invalid Google sign-in token.' });
     }
 
-    const expectedClientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId;
+    const expectedClientId = loadFirebaseConfig().oAuthClientId;
     if (!expectedClientId) {
       return res.status(503).json({ error: 'Google OAuth client is not configured.' });
     }
@@ -1388,7 +1412,10 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
+    const viteModule = 'vite';
+    const { createServer: createViteServer } = await import(
+      /* @vite-ignore */ viteModule
+    );
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
