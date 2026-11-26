@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Film, ShieldCheck, X } from 'lucide-react';
+import { Film, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const CITIES = ['Mumbai', 'Bengaluru', 'Chennai', 'Hyderabad', 'New Delhi'];
@@ -18,7 +18,7 @@ function formatAuthError(err: unknown): {
     return {
       isDomainIssue: true,
       message:
-        'Google Sign-In is not enabled for this web address yet. You can Login or Create Account with Email & Password above — it works on every link.',
+        'Google Sign-In is not enabled on this link yet. Please use Email & Password Login or Create Account above — it works on every domain for both members and admin.',
     };
   }
   if (code === 'auth/popup-blocked' || rawMessage.includes('popup-blocked')) {
@@ -60,7 +60,6 @@ export function AuthModal({
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [isDomainIssue, setIsDomainIssue] = useState(false);
-  const [copiedDomain, setCopiedDomain] = useState(false);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -68,30 +67,15 @@ export function AuthModal({
   const [preferredCity, setPreferredCity] = useState('Hyderabad');
   const [password, setPassword] = useState('');
 
-  const currentHostname =
-    typeof window !== 'undefined' ? window.location.hostname : '';
-
   useEffect(() => {
     if (isOpen) {
       setMode(initialMode);
       setLocalError(null);
       setIsDomainIssue(false);
-      setCopiedDomain(false);
     }
   }, [isOpen, initialMode]);
 
   if (!isOpen) return null;
-
-  const handleCopyHostname = async () => {
-    if (!currentHostname) return;
-    try {
-      await navigator.clipboard.writeText(currentHostname);
-      setCopiedDomain(true);
-      setTimeout(() => setCopiedDomain(false), 2000);
-    } catch {
-      // Ignore clipboard failures in restricted environments
-    }
-  };
 
   const handleGoogleLogin = async () => {
     setLocalError(null);
@@ -309,6 +293,18 @@ export function AuthModal({
                   <button
                     type="button"
                     onClick={() => {
+                      if (!name.trim() && email.includes('@')) {
+                        const rawPrefix = email.split('@')[0].replace(/[._-]+/g, ' ').trim();
+                        if (rawPrefix.length >= 2) {
+                          setName(
+                            rawPrefix
+                              .split(' ')
+                              .filter(Boolean)
+                              .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                              .join(' ')
+                          );
+                        }
+                      }
                       setMode('register');
                       setLocalError(null);
                       setIsDomainIssue(false);
@@ -332,34 +328,18 @@ export function AuthModal({
                     Switch to Login with this email
                   </button>
                 )}
-              {isDomainIssue && currentHostname && (
-                <div className="pt-1.5 border-t border-[#D4AF37]/20 space-y-1.5 text-[11px] text-[#D6D0C6]">
-                  <p>
-                    App owner setup: add this domain under Firebase Console → Authentication → Settings → Authorized domains:
-                  </p>
-                  <div className="flex items-center justify-between gap-2 bg-[#0C0B0E] border border-white/10 rounded-lg px-2.5 py-1.5">
-                    <code className="font-mono text-[10px] text-[#D4AF37] truncate">
-                      {currentHostname}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={handleCopyHostname}
-                      className="inline-flex items-center gap-1 shrink-0 text-[11px] font-medium text-[#F5F2EB] hover:text-[#D4AF37] cursor-pointer"
-                    >
-                      {copiedDomain ? (
-                        <>
-                          <Check className="w-3 h-3 text-emerald-400" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          Copy
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
+              {isDomainIssue && mode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('register');
+                    setLocalError(null);
+                    setIsDomainIssue(false);
+                  }}
+                  className="inline-flex items-center px-3 py-1 rounded-lg bg-[#D4AF37] text-[#0A090C] font-semibold text-[11px] hover:bg-[#E5C150] transition-colors cursor-pointer"
+                >
+                  Create Account Now
+                </button>
               )}
             </div>
           )}

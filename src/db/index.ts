@@ -9,16 +9,28 @@ declare global {
 
 export const createPool = () => {
   if (!global._postgresPool) {
-    global._postgresPool = new Pool({
-      host: process.env.SQL_HOST,
-      user: process.env.SQL_USER,
-      password: process.env.SQL_PASSWORD,
-      database: process.env.SQL_DB_NAME,
-      max: 20,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 25000,
-      keepAlive: true,
-    });
+    const connectionString =
+      process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim();
+
+    global._postgresPool = connectionString
+      ? new Pool({
+          connectionString,
+          ssl: { rejectUnauthorized: false },
+          max: 10,
+          idleTimeoutMillis: 30000,
+          connectionTimeoutMillis: 10000,
+          keepAlive: true,
+        })
+      : new Pool({
+          host: process.env.SQL_HOST,
+          user: process.env.SQL_USER,
+          password: process.env.SQL_PASSWORD,
+          database: process.env.SQL_DB_NAME,
+          max: 20,
+          idleTimeoutMillis: 30000,
+          connectionTimeoutMillis: 25000,
+          keepAlive: true,
+        });
 
     global._postgresPool.on('error', (err) => {
       console.error('Unexpected error on idle SQL pool client:', err);
@@ -28,11 +40,16 @@ export const createPool = () => {
 };
 
 let db: NodePgDatabase<typeof schema>;
-if (process.env.SQL_HOST?.trim()) {
+const hasPostgresConfig = Boolean(
+  process.env.DATABASE_URL?.trim() ||
+    process.env.POSTGRES_URL?.trim() ||
+    process.env.SQL_HOST?.trim()
+);
+if (hasPostgresConfig) {
   const pool = createPool();
   db = drizzle(pool, { schema });
 } else {
-  console.warn('[AI Studio] Database not connected (SQL_HOST unset) — using in-memory mock');
+  console.warn('[AI Studio] Database not connected (SQL_HOST/DATABASE_URL unset) — using in-memory mock');
   db = createMockDb() as unknown as NodePgDatabase<typeof schema>;
 }
 
