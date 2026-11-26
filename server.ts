@@ -1,7 +1,6 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import express from 'express';
 import QRCode from 'qrcode';
@@ -48,17 +47,12 @@ import {
 
 dotenv.config({ override: true });
 
-const __filename =
-  typeof import.meta?.url === 'string' && import.meta.url
-    ? fileURLToPath(import.meta.url)
-    : '';
-const __dirname = __filename ? path.dirname(__filename) : process.cwd();
+const __dirname = process.cwd();
 
 function loadFirebaseConfig(): { oAuthClientId?: string; projectId?: string } {
   const candidates = [
     path.resolve(process.cwd(), 'firebase-applet-config.json'),
     path.resolve(__dirname, 'firebase-applet-config.json'),
-    path.resolve(__dirname, '..', 'firebase-applet-config.json'),
   ];
   for (const filePath of candidates) {
     try {

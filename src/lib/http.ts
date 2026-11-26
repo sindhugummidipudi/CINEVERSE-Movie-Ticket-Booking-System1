@@ -28,10 +28,9 @@ export async function parseJsonResponse<T = Record<string, unknown>>(
     if (fromJson) {
       errorMessage = fromJson;
     } else if (res.status >= 500) {
-      errorMessage =
-        'The server is temporarily warming up or busy. Please try again in a few seconds.';
+      errorMessage = `The server is temporarily warming up or busy (HTTP ${res.status}). Please try again in a few seconds.`;
     } else {
-      errorMessage = 'Request could not be completed. Please try again.';
+      errorMessage = `Request could not be completed (HTTP ${res.status}). Please try again.`;
     }
   } else if (data === null && text.trim().length > 0) {
     errorMessage =
